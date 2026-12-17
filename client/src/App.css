@@ -1,0 +1,390 @@
+#root {
+  min-height: 100vh;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  background: #0c0e12;
+}
+
+/* Sidebar */
+
+.sidebar {
+  width: 238px;
+  min-height: 100vh;
+  padding: 25px 16px 18px;
+  border-right: 1px solid #22262e;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  background: #101217;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  margin-bottom: 48px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+  color: #f3f4f6;
+}
+
+.brand-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #2457a6;
+  color: #fff;
+}
+
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.sidebar-label,
+.eyebrow {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #737b89;
+}
+
+.sidebar-label {
+  padding: 0 10px;
+}
+
+.sidebar-nav,
+.sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 39px;
+  padding: 0 11px;
+  border-radius: 5px;
+  color: #9299a6;
+  font-size: 13px;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.nav-item:hover {
+  background: #1b2029;
+  color: #e5e7eb;
+}
+
+.nav-item.active {
+  background: #1b273a;
+  color: #8db5ff;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+}
+
+.sidebar-version {
+  padding: 20px 10px 0;
+  margin-top: 12px;
+  border-top: 1px solid #22262e;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  color: #737b89;
+}
+
+.sidebar-version span {
+  color: #a0a6b1;
+}
+
+/* Main content */
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-header {
+  min-height: 91px;
+  padding: 20px 48px;
+  border-bottom: 1px solid #22262e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.breadcrumb {
+  color: #737b89;
+  font-size: 11px;
+}
+
+.dashboard-header h1 {
+  margin: 5px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.api-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  padding: 7px 10px;
+  border: 1px solid #303641;
+  border-radius: 5px;
+  background: #14171d;
+}
+
+.status-online {
+  color: #61c995;
+}
+
+.status-offline {
+  color: #ed8585;
+}
+
+.status-loading {
+  color: #a6afbd;
+}
+
+.status-loading svg {
+  animation: spin 1.5s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Dashboard */
+
+.dashboard-content {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 65px 48px;
+}
+
+.welcome-section {
+  margin-bottom: 44px;
+}
+
+.welcome-section h2 {
+  margin: 17px 0 13px;
+  color: #f1f3f6;
+  font-size: clamp(29px, 4vw, 42px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -1.8px;
+}
+
+.welcome-section h2 span {
+  color: #777f8d;
+}
+
+.welcome-section p,
+.section-heading p {
+  margin: 0;
+  color: #9299a6;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* Repository search */
+
+.repository-section {
+  padding: 23px;
+  border: 1px solid #292e38;
+  border-radius: 7px;
+  background: #11151b;
+}
+
+.section-heading {
+  margin-bottom: 19px;
+}
+
+.section-heading h2 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e7eaf0;
+}
+
+.section-heading p {
+  font-size: 12px;
+}
+
+.repository-form {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 6px 5px 13px;
+  border: 1px solid #303641;
+  border-radius: 5px;
+  color: #777f8d;
+  background: #0c0f14;
+}
+
+.repository-form input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #e5e7eb;
+  background: transparent;
+  font-size: 12px;
+}
+
+.repository-form input:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.repository-form input::placeholder {
+  color: #656d79;
+}
+
+.repository-form button {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 4px;
+  background: #2859a5;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.repository-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-hint {
+  margin: 12px 0 0;
+  color: #69717e;
+  font-size: 10px;
+}
+
+/* Empty state */
+
+.empty-state {
+  min-height: 235px;
+  margin-top: 28px;
+  border: 1px dashed #303641;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px;
+}
+
+.empty-state-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 15px;
+  border: 1px solid #303641;
+  border-radius: 7px;
+  color: #8994a5;
+  background: #151a22;
+}
+
+.empty-state h3 {
+  margin: 0 0 7px;
+  color: #dce0e7;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.empty-state p {
+  max-width: 340px;
+  margin: 0;
+  color: #858d9a;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* Responsive */
+
+@media (max-width: 760px) {
+  .sidebar {
+    width: 64px;
+    padding: 20px 9px;
+  }
+
+  .sidebar-brand {
+    justify-content: center;
+    padding: 0;
+    margin-bottom: 40px;
+  }
+
+  .sidebar-brand span,
+  .sidebar-label,
+  .nav-item span,
+  .sidebar-version {
+    display: none;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .dashboard-header {
+    padding: 18px 22px;
+  }
+
+  .dashboard-content {
+    padding: 43px 22px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-header {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .api-status {
+    font-size: 10px;
+  }
+
+  .repository-section {
+    padding: 16px;
+  }
+
+  .repository-form {
+    flex-wrap: wrap;
+  }
+
+  .repository-form input {
+    width: calc(100% - 35px);
+  }
+
+  .repository-form button {
+    width: 100%;
+  }
+}
