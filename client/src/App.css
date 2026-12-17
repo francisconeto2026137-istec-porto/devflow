@@ -388,3 +388,148 @@
     width: 100%;
   }
 }
+
+
+/* Repository result */
+
+.repository-result {
+  margin-top: 28px;
+  padding: 23px;
+  border: 1px solid #292e38;
+  border-radius: 7px;
+  background: #11151b;
+}
+
+.repository-result-header,
+.repository-owner,
+.repository-metadata,
+.repository-footer {
+  display: flex;
+  align-items: center;
+}
+
+.repository-result-header {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.repository-owner {
+  gap: 13px;
+}
+
+.repository-owner img {
+  width: 43px;
+  height: 43px;
+  border-radius: 7px;
+  border: 1px solid #303641;
+}
+
+.repository-owner h3 {
+  margin: 5px 0 0;
+  color: #e7eaf0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.repository-external-link {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #303641;
+  border-radius: 5px;
+  color: #9299a6;
+}
+
+.repository-external-link:hover {
+  color: #8db5ff;
+  background: #1b273a;
+}
+
+.repository-description {
+  margin: 22px 0;
+  color: #9299a6;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.repository-metadata {
+  flex-wrap: wrap;
+  gap: 22px;
+  padding: 16px 0;
+  border-top: 1px solid #292e38;
+  border-bottom: 1px solid #292e38;
+}
+
+.repository-metadata span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #aab1bd;
+  font-size: 11px;
+}
+
+.repository-metadata svg {
+  color: #818b9b;
+}
+
+.repository-footer {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 15px;
+  color: #737b89;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+}
+
+.repository-error {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #663a40;
+  border-radius: 6px;
+  background: #211417;
+}
+
+.repository-error strong {
+  color: #ed9999;
+  font-size: 12px;
+}
+
+.repository-error p {
+  margin: 7px 0 0;
+  color: #c58f95;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.loading-state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid #292e38;
+  border-radius: 7px;
+  background: #11151b;
+  color: #9299a6;
+  font-size: 12px;
+}
+
+.loading-icon-wrapper {
+  color: #8db5ff;
+}
+
+.loading-icon {
+  animation: spin 1s linear infinite;
+}
+
+@media (max-width: 480px) {
+  .repository-metadata {
+    gap: 15px;
+  }
+
+  .repository-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
