@@ -104,3 +104,52 @@ export async function getGitHubCommits(owner: string, repo: string) {
 
   return commits;
 }
+
+
+export async function getGitHubCommitFiles(
+  owner: string,
+  repo: string,
+  commitShas: string[]
+) {
+  const commitsToAnalyze = commitShas.slice(0, 50);
+
+  const results = [];
+
+  for (const sha of commitsToAnalyze) {
+    const { data } = await octokit.rest.repos.getCommit({
+      owner,
+      repo,
+      ref: sha,
+      per_page: 100
+    });
+
+    const files = (data.files ?? [])
+      .filter(
+        (file) =>
+          file.additions !== undefined &&
+          file.deletions !== undefined &&
+          file.changes !== undefined
+      )
+      .map((file) => ({
+        filename: file.filename,
+        status: file.status,
+        additions: file.additions,
+        deletions: file.deletions,
+        changes: file.changes
+      }));
+
+    results.push(files);
+  }
+
+  return results;
+}
+
+export async function getGitHubRateLimit() {
+  const { data } = await octokit.rest.rateLimit.get();
+
+  return {
+    remaining: data.rate.remaining,
+    limit: data.rate.limit,
+    reset: new Date(data.rate.reset * 1000).toISOString()
+  };
+}

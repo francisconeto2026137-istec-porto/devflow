@@ -4,9 +4,12 @@ import { z } from "zod";
 import {
   getGitHubRepository,
   getGitHubCommits,
+  getGitHubCommitFiles,
+  getGitHubRateLimit,
   GitHubRepositoryUrlError
 } from "../services/github.service.js";
 import { analyzeActivity } from "../services/analysis/activity.service.js";
+import { analyzeFileChurn } from "../services/analysis/file-churn.service.js";
 
 export const repositoriesRouter = Router();
 
@@ -97,6 +100,7 @@ repositoriesRouter.get("/:owner/:repo/commits", async (req, res) => {
   }
 });
 
+
 repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
   const { owner, repo } = req.params;
 
@@ -104,10 +108,20 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
     const commits = await getGitHubCommits(owner, repo);
     const analysis = analyzeActivity(commits);
 
+    const commitFiles = await getGitHubCommitFiles(
+      owner,
+      repo,
+      commits.map((commit) => commit.sha)
+    );
+
+    const fileChurn = analyzeFileChurn(commitFiles);
+
     return res.status(200).json({
       repository: `${owner}/${repo}`,
       analyzedCommits: commits.length,
-      analysis
+      analyzedFileCommits: Math.min(commits.length, 50),
+      analysis,
+      fileChurn
     });
   } catch (error) {
     const status =
@@ -131,6 +145,19 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
 
     return res.status(502).json({
       error: "Unable to analyze repository."
+    });
+  }
+});
+
+repositoriesRouter.get("/rate-limit", async (_req, res) => {
+  try {
+    const rateLimit = await getGitHubRateLimit();
+    return res.status(200).json(rateLimit);
+  } catch (error) {
+    console.error("GitHub rate limit lookup failed:", error);
+
+    return res.status(502).json({
+      error: "Unable to retrieve GitHub rate limit."
     });
   }
 });
