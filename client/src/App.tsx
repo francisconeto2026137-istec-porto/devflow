@@ -5,7 +5,11 @@ import {
   GitFork,
   ExternalLink,
   Code2,
-  GitBranch
+  GitBranch,
+  Activity,
+  Users,
+  FileCode2,
+  AlertTriangle
 } from "lucide-react";
 
 import { Sidebar } from "./components/layout/Sidebar";
@@ -15,16 +19,72 @@ import { RepositorySearch } from "./components/dashboard/RepositorySearch";
 import {
   getApiHealth,
   analyzeRepository,
-  type GitHubRepository
+  getRepositoryAnalysis,
+  type GitHubRepository,
+  type RepositoryAnalysis,
+  type MaintenanceDimension
 } from "./services/api";
 
 import "./App.css";
 
 type ApiStatus = "loading" | "online" | "offline";
 
+function formatScore(score: number): string {
+  return score.toFixed(1);
+}
+
+function getConfidenceLabel(confidence: string): string {
+  switch (confidence) {
+    case "high":
+      return "High confidence";
+    case "medium":
+      return "Medium confidence";
+    default:
+      return "Low confidence";
+  }
+}
+
+function DimensionCard({
+  title,
+  dimension,
+  icon
+}: {
+  title: string;
+  dimension: MaintenanceDimension;
+  icon: React.ReactNode;
+}) {
+  return (
+    <article className="dimension-card">
+      <div className="dimension-header">
+        <span className="dimension-icon">{icon}</span>
+        <span className="dimension-weight">
+          {dimension.weight}% weight
+        </span>
+      </div>
+
+      <h4>{title}</h4>
+
+      <div className="dimension-score">
+        {formatScore(dimension.score)}
+        <span>/100</span>
+      </div>
+
+      <div className="score-progress">
+        <div
+          className="score-progress-fill"
+          style={{ width: `${Math.min(100, Math.max(0, dimension.score))}%` }}
+        />
+      </div>
+
+      <p>{dimension.description}</p>
+    </article>
+  );
+}
+
 function App() {
   const [apiStatus, setApiStatus] = useState<ApiStatus>("loading");
   const [repository, setRepository] = useState<GitHubRepository | null>(null);
+  const [analysis, setAnalysis] = useState<RepositoryAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,10 +116,19 @@ function App() {
     setLoading(true);
     setError(null);
     setRepository(null);
+    setAnalysis(null);
 
     try {
-      const result = await analyzeRepository(url);
-      setRepository(result);
+      const repositoryResult = await analyzeRepository(url);
+
+      setRepository(repositoryResult);
+
+      const analysisResult = await getRepositoryAnalysis(
+        repositoryResult.owner.login,
+        repositoryResult.name
+      );
+
+      setAnalysis(analysisResult);
     } catch (err) {
       setError(
         err instanceof Error
@@ -101,7 +170,7 @@ function App() {
 
           {error && (
             <div className="repository-error" role="alert">
-              <strong>Repository lookup failed</strong>
+              <strong>Repository analysis failed</strong>
               <p>{error}</p>
             </div>
           )}
@@ -170,6 +239,122 @@ function App() {
             </section>
           )}
 
+          {analysis && (
+            <section className="analysis-section">
+              <div className="analysis-section-heading">
+                <div>
+                  <span className="eyebrow">ANALYSIS RESULTS</span>
+                  <h2>Maintenance overview</h2>
+                  <p>
+                    Based on {analysis.analyzedCommits.toLocaleString("en-US")} commits
+                    and {analysis.analyzedFileCommits.toLocaleString("en-US")} analysed file commits.
+                  </p>
+                </div>
+
+                <span className={`confidence-badge confidence-${analysis.maintenance.confidence}`}>
+                  {getConfidenceLabel(analysis.maintenance.confidence)}
+                </span>
+              </div>
+
+              <div className="maintenance-score-card">
+                <div>
+                  <span className="eyebrow">MAINTENANCE SCORE</span>
+
+                  <div className="maintenance-score">
+                    {formatScore(analysis.maintenance.score)}
+                    <span>/100</span>
+                  </div>
+
+                  <p>
+                    Heuristic indicator based on activity,
+                    contributor distribution and file changes.
+                  </p>
+                </div>
+
+                <div className="maintenance-score-visual">
+                  <Activity size={34} />
+                </div>
+              </div>
+
+              <div className="analysis-dimensions">
+                <DimensionCard
+                  title="Activity"
+                  dimension={analysis.maintenance.dimensions.activity}
+                  icon={<Activity size={17} />}
+                />
+
+                <DimensionCard
+                  title="Contributors"
+                  dimension={analysis.maintenance.dimensions.contributors}
+                  icon={<Users size={17} />}
+                />
+
+                <DimensionCard
+                  title="File churn"
+                  dimension={analysis.maintenance.dimensions.fileChurn}
+                  icon={<FileCode2 size={17} />}
+                />
+              </div>
+
+              <div className="activity-summary">
+                <div className="section-heading">
+                  <h2>Activity summary</h2>
+                  <p>Observed repository activity.</p>
+                </div>
+
+                <div className="activity-summary-grid">
+                  <div>
+                    <span>Total commits</span>
+                    <strong>
+                      {analysis.analysis.totalCommits.toLocaleString("en-US")}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Active days</span>
+                    <strong>
+                      {analysis.analysis.activeDays.toLocaleString("en-US")}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Observed weeks</span>
+                    <strong>
+                      {analysis.analysis.observedWeeks.toLocaleString("en-US")}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Commits per active day</span>
+                    <strong>
+                      {analysis.analysis.averageCommitsPerDay}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="analysis-limitations">
+                <div className="limitations-heading">
+                  <AlertTriangle size={17} />
+                  <h3>Analysis limitations</h3>
+                </div>
+
+                <p>
+                  The Maintenance Score is a heuristic indicator.
+                  It does not measure absolute code quality.
+                </p>
+
+                <ul>
+                  {analysis.maintenance.limitations.map((limitation, index) => (
+                    <li key={`${index}-${limitation}`}>
+                      {limitation}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+
           {!repository && !loading && !error && (
             <section className="empty-state">
               <div className="empty-state-icon">
@@ -188,9 +373,12 @@ function App() {
           {loading && (
             <div className="loading-state">
               <span className="loading-icon-wrapper">
-                <GitBranch size={20} />
+                <GitBranch size={20} className="loading-icon" />
               </span>
-              <p>Retrieving repository information from GitHub...</p>
+
+              <p>
+                Retrieving repository information and analysing codebase activity...
+              </p>
             </div>
           )}
         </div>

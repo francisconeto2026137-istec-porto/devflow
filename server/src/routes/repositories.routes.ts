@@ -10,6 +10,7 @@ import {
 } from "../services/github.service.js";
 import { analyzeActivity } from "../services/analysis/activity.service.js";
 import { analyzeFileChurn } from "../services/analysis/file-churn.service.js";
+import { analyzeMaintenance } from "../services/analysis/maintenance.service.js";
 
 export const repositoriesRouter = Router();
 
@@ -100,7 +101,6 @@ repositoriesRouter.get("/:owner/:repo/commits", async (req, res) => {
   }
 });
 
-
 repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
   const { owner, repo } = req.params;
 
@@ -116,12 +116,23 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
 
     const fileChurn = analyzeFileChurn(commitFiles);
 
+    const analyzedFileCommits = commitFiles.filter(
+      (files) => files.length > 0
+    ).length; 
+
+    const maintenance = analyzeMaintenance({
+      activity: analysis,
+      fileChurn,
+      analyzedFileCommits
+    });
+
     return res.status(200).json({
       repository: `${owner}/${repo}`,
       analyzedCommits: commits.length,
-      analyzedFileCommits: Math.min(commits.length, 50),
+      analyzedFileCommits,
       analysis,
-      fileChurn
+      fileChurn,
+      maintenance
     });
   } catch (error) {
     const status =

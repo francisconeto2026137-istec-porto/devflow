@@ -26,6 +26,7 @@ export interface ActivityAnalysis {
   totalCommits: number;
   activeDays: number;
   averageCommitsPerDay: number;
+  observedWeeks: number;
   dailyActivity: DailyActivity[];
   weeklyActivity: WeeklyActivity[];
   contributors: ContributorActivity[];
@@ -89,6 +90,16 @@ export function analyzeActivity(
   const totalCommits = validCommits.length;
   const activeDays = dailyActivity.length;
 
+  const observedWeeks =
+    weeklyActivity.length > 0
+      ? (
+          (
+            Date.parse(weeklyActivity[weeklyActivity.length - 1].week) -
+            Date.parse(weeklyActivity[0].week)
+          ) / (7 * 24 * 60 * 60 * 1000)
+        ) + 1
+      : 0;
+
   return {
     totalCommits,
     activeDays,
@@ -96,6 +107,7 @@ export function analyzeActivity(
       activeDays > 0
         ? Number((totalCommits / activeDays).toFixed(2))
         : 0,
+    observedWeeks,
     dailyActivity,
     weeklyActivity,
     contributors

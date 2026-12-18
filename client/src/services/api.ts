@@ -26,6 +26,66 @@ export interface GitHubRepository {
   };
 }
 
+export interface DailyActivity {
+  date: string;
+  commits: number;
+}
+
+export interface WeeklyActivity {
+  week: string;
+  commits: number;
+}
+
+export interface ContributorActivity {
+  author: string;
+  commits: number;
+}
+
+export interface ActivityAnalysis {
+  totalCommits: number;
+  activeDays: number;
+  averageCommitsPerDay: number;
+  observedWeeks: number;
+  dailyActivity: DailyActivity[];
+  weeklyActivity: WeeklyActivity[];
+  contributors: ContributorActivity[];
+}
+
+export interface FileChurn {
+  filename: string;
+  changes: number;
+  additions: number;
+  deletions: number;
+  commits: number;
+}
+
+export interface MaintenanceDimension {
+  score: number;
+  weight: number;
+  weightedScore: number;
+  description: string;
+}
+
+export interface MaintenanceAnalysis {
+  score: number;
+  confidence: "low" | "medium" | "high";
+  dimensions: {
+    activity: MaintenanceDimension;
+    contributors: MaintenanceDimension;
+    fileChurn: MaintenanceDimension;
+  };
+  limitations: string[];
+}
+
+export interface RepositoryAnalysis {
+  repository: string;
+  analyzedCommits: number;
+  analyzedFileCommits: number;
+  analysis: ActivityAnalysis;
+  fileChurn: FileChurn[];
+  maintenance: MaintenanceAnalysis;
+}
+
 interface RepositoryResponse {
   repository: GitHubRepository;
 }
@@ -60,4 +120,23 @@ export async function analyzeRepository(
   }
 
   return (data as RepositoryResponse).repository;
+}
+
+export async function getRepositoryAnalysis(
+  owner: string,
+  repo: string
+): Promise<RepositoryAnalysis> {
+  const response = await fetch(
+    `/api/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/analysis`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.error ?? "Unable to analyse repository."
+    );
+  }
+
+  return data as RepositoryAnalysis;
 }
