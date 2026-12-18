@@ -75,3 +75,32 @@ export async function getGitHubRepository(url: string) {
     }
   };
 }
+
+export async function getGitHubCommits(owner: string, repo: string) {
+  const commits = [];
+
+  for (let page = 1; page <= 5; page++) {
+    const { data } = await octokit.rest.repos.listCommits({
+      owner,
+      repo,
+      per_page: 100,
+      page
+    });
+
+    commits.push(
+      ...data.map((item) => ({
+        sha: item.sha,
+        message: item.commit.message,
+        author: item.author?.login ?? item.commit.author?.name ?? "Unknown",
+        date: item.commit.author?.date ?? item.commit.committer?.date ?? null,
+        url: item.html_url
+      }))
+    );
+
+    if (data.length < 100) {
+      break;
+    }
+  }
+
+  return commits;
+}

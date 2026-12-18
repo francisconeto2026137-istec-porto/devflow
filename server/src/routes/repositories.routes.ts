@@ -3,8 +3,10 @@ import { Router } from "express";
 import { z } from "zod";
 import {
   getGitHubRepository,
+  getGitHubCommits,
   GitHubRepositoryUrlError
 } from "../services/github.service.js";
+import { analyzeActivity } from "../services/analysis/activity.service.js";
 
 export const repositoriesRouter = Router();
 
@@ -54,6 +56,81 @@ repositoriesRouter.post("/", async (req, res) => {
 
     return res.status(502).json({
       error: "Unable to retrieve repository data from GitHub."
+    });
+  }
+});
+
+repositoriesRouter.get("/:owner/:repo/commits", async (req, res) => {
+  const { owner, repo } = req.params;
+
+  try {
+    const commits = await getGitHubCommits(owner, repo);
+
+    return res.status(200).json({
+      repository: `${owner}/${repo}`,
+      total: commits.length,
+      commits
+    });
+  } catch (error) {
+    const status =
+      typeof error === "object" && error !== null && "status" in error
+        ? Number(error.status)
+        : undefined;
+
+    if (status === 404) {
+      return res.status(404).json({
+        error: "Repository not found."
+      });
+    }
+
+    if (status === 403 || status === 429) {
+      return res.status(503).json({
+        error: "GitHub API rate limit reached. Try again later."
+      });
+    }
+
+    console.error("GitHub commits lookup failed:", error);
+
+    return res.status(502).json({
+      error: "Unable to retrieve commits from GitHub."
+    });
+  }
+});
+
+repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
+  const { owner, repo } = req.params;
+
+  try {
+    const commits = await getGitHubCommits(owner, repo);
+    const analysis = analyzeActivity(commits);
+
+    return res.status(200).json({
+      repository: `${owner}/${repo}`,
+      analyzedCommits: commits.length,
+      analysis
+    });
+  } catch (error) {
+    const status =
+      typeof error === "object" && error !== null && "status" in error
+        ? Number(error.status)
+        : undefined;
+
+    if (status === 404) {
+      return res.status(404).json({
+        error: "Repository not found."
+      });
+    }
+
+    if (status === 403 || status === 429) {
+      return res.status(503).json({
+        error: "GitHub API rate limit reached. Try again later."
+      });
+    }
+
+    console.error("Repository analysis failed:", error);
+
+    return res.status(502).json({
+      error: "Unable to analyze repository."
     });
   }
 });
