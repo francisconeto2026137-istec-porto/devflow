@@ -1,6 +1,7 @@
 
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
+
 import {
   getGitHubRepository,
   getGitHubCommits,
@@ -8,6 +9,9 @@ import {
   getGitHubRateLimit,
   GitHubRepositoryUrlError
 } from "../services/github.service.js";
+
+import { classifyGitHubApiError } from "../errors/github-api.error.js";
+
 import { analyzeActivity } from "../services/analysis/activity.service.js";
 import { analyzeFileChurn } from "../services/analysis/file-churn.service.js";
 import { analyzeMaintenance } from "../services/analysis/maintenance.service.js";
@@ -17,6 +21,82 @@ export const repositoriesRouter = Router();
 const repositorySchema = z.object({
   url: z.string().url()
 }).strict();
+
+function handleGitHubError(
+  error: unknown,
+  res: Response,
+  context: string
+) {
+  const apiError = classifyGitHubApiError(error);
+
+  switch (apiError.type) {
+    case "NOT_FOUND":
+      return res.status(404).json({
+        error: apiError.message
+      });
+
+    case "UNAUTHORIZED":
+      console.error(`${context}: GitHub authentication failed.`, error);
+
+      return res.status(502).json({
+        error: "GitHub authentication is not configured correctly."
+      });
+
+    case "RATE_LIMIT":
+      if (apiError.retryAfterSeconds !== undefined) {
+        res.setHeader(
+          "Retry-After",
+          String(Math.max(0, Math.ceil(apiError.retryAfterSeconds)))
+        );
+      } else if (apiError.resetAt) {
+        const secondsUntilReset = Math.max(
+          0,
+          Math.ceil((apiError.resetAt.getTime() - Date.now()) / 1000)
+        );
+
+        res.setHeader("Retry-After", String(secondsUntilReset));
+      }
+
+      return res.status(503).json({
+        error: "GitHub API rate limit reached. Try again later.",
+        retryAfterSeconds: apiError.retryAfterSeconds,
+        resetAt: apiError.resetAt?.toISOString()
+      });
+
+    case "FORBIDDEN":
+      return res.status(403).json({
+        error: "Access to this GitHub resource is forbidden."
+      });
+
+    case "TIMEOUT":
+      console.error(`${context}: GitHub API request timed out.`, error);
+
+      return res.status(504).json({
+        error: "GitHub API request timed out. Try again later."
+      });
+
+    case "SERVER_ERROR":
+      console.error(`${context}: GitHub server error.`, error);
+
+      return res.status(502).json({
+        error: "GitHub is temporarily unavailable."
+      });
+
+    case "NETWORK_ERROR":
+      console.error(`${context}: GitHub network error.`, error);
+
+      return res.status(502).json({
+        error: "Unable to connect to GitHub. Try again later."
+      });
+
+    default:
+      console.error(`${context}: Unexpected GitHub API error.`, error);
+
+      return res.status(502).json({
+        error: "An unexpected error occurred while communicating with GitHub."
+      });
+  }
+}
 
 repositoriesRouter.post("/", async (req, res) => {
   const validation = repositorySchema.safeParse(req.body);
@@ -39,28 +119,11 @@ repositoriesRouter.post("/", async (req, res) => {
       });
     }
 
-    const status =
-      typeof error === "object" && error !== null && "status" in error
-        ? Number(error.status)
-        : undefined;
-
-    if (status === 404) {
-      return res.status(404).json({
-        error: "GitHub repository not found."
-      });
-    }
-
-    if (status === 403 || status === 429) {
-      return res.status(503).json({
-        error: "GitHub API rate limit reached. Try again later."
-      });
-    }
-
-    console.error("GitHub repository lookup failed:", error);
-
-    return res.status(502).json({
-      error: "Unable to retrieve repository data from GitHub."
-    });
+    return handleGitHubError(
+      error,
+      res,
+      "GitHub repository lookup failed"
+    );
   }
 });
 
@@ -76,28 +139,11 @@ repositoriesRouter.get("/:owner/:repo/commits", async (req, res) => {
       commits
     });
   } catch (error) {
-    const status =
-      typeof error === "object" && error !== null && "status" in error
-        ? Number(error.status)
-        : undefined;
-
-    if (status === 404) {
-      return res.status(404).json({
-        error: "Repository not found."
-      });
-    }
-
-    if (status === 403 || status === 429) {
-      return res.status(503).json({
-        error: "GitHub API rate limit reached. Try again later."
-      });
-    }
-
-    console.error("GitHub commits lookup failed:", error);
-
-    return res.status(502).json({
-      error: "Unable to retrieve commits from GitHub."
-    });
+    return handleGitHubError(
+      error,
+      res,
+      "GitHub commits lookup failed"
+    );
   }
 });
 
@@ -118,7 +164,7 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
 
     const analyzedFileCommits = commitFiles.filter(
       (files) => files.length > 0
-    ).length; 
+    ).length;
 
     const maintenance = analyzeMaintenance({
       activity: analysis,
@@ -135,40 +181,24 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
       maintenance
     });
   } catch (error) {
-    const status =
-      typeof error === "object" && error !== null && "status" in error
-        ? Number(error.status)
-        : undefined;
-
-    if (status === 404) {
-      return res.status(404).json({
-        error: "Repository not found."
-      });
-    }
-
-    if (status === 403 || status === 429) {
-      return res.status(503).json({
-        error: "GitHub API rate limit reached. Try again later."
-      });
-    }
-
-    console.error("Repository analysis failed:", error);
-
-    return res.status(502).json({
-      error: "Unable to analyze repository."
-    });
+    return handleGitHubError(
+      error,
+      res,
+      "Repository analysis failed"
+    );
   }
 });
 
 repositoriesRouter.get("/rate-limit", async (_req, res) => {
   try {
     const rateLimit = await getGitHubRateLimit();
+
     return res.status(200).json(rateLimit);
   } catch (error) {
-    console.error("GitHub rate limit lookup failed:", error);
-
-    return res.status(502).json({
-      error: "Unable to retrieve GitHub rate limit."
-    });
+    return handleGitHubError(
+      error,
+      res,
+      "GitHub rate limit lookup failed"
+    );
   }
 });
