@@ -105,40 +105,52 @@ export async function getGitHubCommits(owner: string, repo: string) {
   return commits;
 }
 
-
 export async function getGitHubCommitFiles(
   owner: string,
   repo: string,
   commitShas: string[]
 ) {
   const commitsToAnalyze = commitShas.slice(0, 50);
-
   const results = [];
+  const concurrencyLimit = 5;
 
-  for (const sha of commitsToAnalyze) {
-    const { data } = await octokit.rest.repos.getCommit({
-      owner,
-      repo,
-      ref: sha,
-      per_page: 100
-    });
+  for (
+    let index = 0;
+    index < commitsToAnalyze.length;
+    index += concurrencyLimit
+  ) {
+    const batch = commitsToAnalyze.slice(
+      index,
+      index + concurrencyLimit
+    );
 
-    const files = (data.files ?? [])
-      .filter(
-        (file) =>
-          file.additions !== undefined &&
-          file.deletions !== undefined &&
-          file.changes !== undefined
-      )
-      .map((file) => ({
-        filename: file.filename,
-        status: file.status,
-        additions: file.additions,
-        deletions: file.deletions,
-        changes: file.changes
-      }));
+    const batchResults = await Promise.all(
+      batch.map(async (sha) => {
+        const { data } = await octokit.rest.repos.getCommit({
+          owner,
+          repo,
+          ref: sha,
+          per_page: 100
+        });
 
-    results.push(files);
+        return (data.files ?? [])
+          .filter(
+            (file) =>
+              file.additions !== undefined &&
+              file.deletions !== undefined &&
+              file.changes !== undefined
+          )
+          .map((file) => ({
+            filename: file.filename,
+            status: file.status,
+            additions: file.additions,
+            deletions: file.deletions,
+            changes: file.changes
+          }));
+      })
+    );
+
+    results.push(...batchResults);
   }
 
   return results;

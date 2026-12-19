@@ -15,6 +15,7 @@ import {
 import { Sidebar } from "./components/layout/Sidebar";
 import { DashboardHeader } from "./components/dashboard/DashboardHeader";
 import { RepositorySearch } from "./components/dashboard/RepositorySearch";
+import ActivityChart from "./components/dashboard/ActivityChart";
 
 import {
   getApiHealth,
@@ -72,7 +73,9 @@ function DimensionCard({
       <div className="score-progress">
         <div
           className="score-progress-fill"
-          style={{ width: `${Math.min(100, Math.max(0, dimension.score))}%` }}
+          style={{
+            width: `${Math.min(100, Math.max(0, dimension.score))}%`
+          }}
         />
       </div>
 
@@ -139,6 +142,17 @@ function App() {
       setLoading(false);
     }
   }
+
+  const topContributors = analysis
+    ? [...analysis.analysis.contributors]
+        .sort((a, b) => b.commits - a.commits)
+        .slice(0, 5)
+    : [];
+
+  const topContributorsTotal = topContributors.reduce(
+    (total, contributor) => total + contributor.commits,
+    0
+  );
 
   return (
     <div className="app-shell">
@@ -332,6 +346,62 @@ function App() {
                   </div>
                 </div>
               </div>
+
+              <ActivityChart
+                data={analysis.analysis.weeklyActivity}
+              />
+
+              <section className="contributors-section">
+                <div className="section-heading">
+                  <h2>Top contributors</h2>
+                  <p>Most active contributors by commit count.</p>
+                </div>
+
+                {topContributors.length > 0 ? (
+                  <div className="contributors-list">
+                    {topContributors.map((contributor, index) => {
+                      const percentage =
+                        topContributorsTotal > 0
+                          ? (contributor.commits / topContributorsTotal) * 100
+                          : 0;
+
+                      return (
+                        <article
+                          className="contributor-row"
+                          key={`${contributor.author}-${index}`}
+                        >
+                          <div className="contributor-rank">
+                            {String(index + 1).padStart(2, "0")}
+                          </div>
+
+                          <div className="contributor-info">
+                            <strong>{contributor.author}</strong>
+
+                            <div className="contributor-progress">
+                              <div
+                                className="contributor-progress-fill"
+                                style={{ width: `${percentage}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="contributor-stats">
+                            <strong>
+                              {contributor.commits.toLocaleString("en-US")}
+                            </strong>
+                            <span>commits</span>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="contributors-empty">
+                    <Users size={20} />
+                    <p>No contributor data available for this analysis.</p>
+                  </div>
+                )}
+              </section>
 
               <div className="analysis-limitations">
                 <div className="limitations-heading">
