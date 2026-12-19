@@ -1,0 +1,162 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AnalysisStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum AnalysisConfidence {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Repository {
+  id              String   @id @default(cuid())
+  githubId        BigInt   @unique
+  name            String
+  fullName        String   @unique
+  description     String?
+  htmlUrl         String
+  isPrivate       Boolean  @default(false)
+  isFork          Boolean  @default(false)
+  language        String?
+  stars           Int      @default(0)
+  forks           Int      @default(0)
+  openIssues      Int      @default(0)
+  defaultBranch   String
+  ownerLogin      String
+  ownerAvatarUrl  String?
+
+  githubCreatedAt DateTime?
+  githubUpdatedAt DateTime?
+  pushedAt        DateTime?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  analyses        Analysis[]
+
+  @@index([ownerLogin])
+  @@index([updatedAt])
+}
+
+model Analysis {
+  id                    String             @id @default(cuid())
+  repositoryId          String
+  repository            Repository         @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  status                AnalysisStatus     @default(PENDING)
+  confidence            AnalysisConfidence?
+
+  startedAt             DateTime?
+  completedAt           DateTime?
+  errorMessage          String?
+
+  analyzedCommits       Int                @default(0)
+  analyzedFileCommits   Int                @default(0)
+
+  totalCommits          Int                @default(0)
+  activeDays            Int                @default(0)
+  averageCommitsPerDay  Float              @default(0)
+  observedWeeks         Int                @default(0)
+
+  maintenanceScore      Float?
+  activityScore         Float?
+  activityWeight        Float?
+  activityWeightedScore Float?
+  activityDescription   String?
+
+  contributorScore      Float?
+  contributorWeight     Float?
+  contributorWeightedScore Float?
+  contributorDescription String?
+
+  fileChurnScore        Float?
+  fileChurnWeight       Float?
+  fileChurnWeightedScore Float?
+  fileChurnDescription  String?
+
+  createdAt             DateTime           @default(now())
+
+  dailyActivity         DailyActivity[]
+  weeklyActivity        WeeklyActivity[]
+  contributors          Contributor[]
+  fileChurn             FileChurn[]
+  limitations           AnalysisLimitation[]
+
+  @@index([repositoryId, createdAt])
+  @@index([status])
+}
+
+model DailyActivity {
+  id         String   @id @default(cuid())
+  analysisId String
+  analysis   Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  date       DateTime @db.Date
+  commits    Int
+
+  @@unique([analysisId, date])
+  @@index([date])
+}
+
+model WeeklyActivity {
+  id         String   @id @default(cuid())
+  analysisId String
+  analysis   Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  week       DateTime @db.Date
+  commits    Int
+
+  @@unique([analysisId, week])
+  @@index([week])
+}
+
+model Contributor {
+  id         String   @id @default(cuid())
+  analysisId String
+  analysis   Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  author     String
+  commits    Int
+
+  @@unique([analysisId, author])
+  @@index([author])
+}
+
+model FileChurn {
+  id         String   @id @default(cuid())
+  analysisId String
+  analysis   Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  filename   String
+  changes    Int
+  additions  Int
+  deletions  Int
+  commits    Int
+
+  @@unique([analysisId, filename])
+  @@index([filename])
+}
+
+model AnalysisLimitation {
+  id         String   @id @default(cuid())
+  analysisId String
+  analysis   Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  message    String
+  position   Int
+
+  @@unique([analysisId, position])
+}

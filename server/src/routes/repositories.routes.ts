@@ -16,11 +16,19 @@ import { analyzeActivity } from "../services/analysis/activity.service.js";
 import { analyzeFileChurn } from "../services/analysis/file-churn.service.js";
 import { analyzeMaintenance } from "../services/analysis/maintenance.service.js";
 
+import { saveRepository } from "../services/repository-persistence.service.js";
+import { saveAnalysis } from "../services/analysis-persistence.service.js";
+import { getRepositoryAnalysisHistory } from "../services/analysis-history.service.js";
+
 export const repositoriesRouter = Router();
 
 const repositorySchema = z.object({
   url: z.string().url()
 }).strict();
+
+const historyQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20)
+});
 
 function handleGitHubError(
   error: unknown,
@@ -98,6 +106,18 @@ function handleGitHubError(
   }
 }
 
+function handlePersistenceError(
+  error: unknown,
+  res: Response,
+  context: string
+) {
+  console.error(`${context}: Database operation failed.`, error);
+
+  return res.status(500).json({
+    error: "Unable to save repository analysis. Please try again later."
+  });
+}
+
 repositoriesRouter.post("/", async (req, res) => {
   const validation = repositorySchema.safeParse(req.body);
 
@@ -108,10 +128,10 @@ repositoriesRouter.post("/", async (req, res) => {
     });
   }
 
-  try {
-    const repository = await getGitHubRepository(validation.data.url);
+  let repository: Awaited<ReturnType<typeof getGitHubRepository>>;
 
-    return res.status(200).json({ repository });
+  try {
+    repository = await getGitHubRepository(validation.data.url);
   } catch (error) {
     if (error instanceof GitHubRepositoryUrlError) {
       return res.status(400).json({
@@ -123,6 +143,21 @@ repositoriesRouter.post("/", async (req, res) => {
       error,
       res,
       "GitHub repository lookup failed"
+    );
+  }
+
+  try {
+    const savedRepository = await saveRepository(repository);
+
+    return res.status(200).json({
+      repository,
+      databaseId: savedRepository.id
+    });
+  } catch (error) {
+    return handlePersistenceError(
+      error,
+      res,
+      "Repository persistence failed"
     );
   }
 });
@@ -147,12 +182,58 @@ repositoriesRouter.get("/:owner/:repo/commits", async (req, res) => {
   }
 });
 
+repositoriesRouter.get("/:owner/:repo/history", async (req, res) => {
+  const { owner, repo } = req.params;
+
+  const validation = historyQuerySchema.safeParse(req.query);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      error: "Invalid history query parameters.",
+      details: validation.error.issues
+    });
+  }
+
+  try {
+    const history = await getRepositoryAnalysisHistory(
+      owner,
+      repo,
+      validation.data.limit
+    );
+
+    if (!history) {
+      return res.status(404).json({
+        error: "Repository not found in database."
+      });
+    }
+
+    return res.status(200).json(history);
+  } catch (error) {
+    return handlePersistenceError(
+      error,
+      res,
+      "Repository analysis history lookup failed"
+    );
+  }
+});
+
 repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
   const { owner, repo } = req.params;
 
+  let repository: Awaited<ReturnType<typeof getGitHubRepository>>;
+  let commits: Awaited<ReturnType<typeof getGitHubCommits>>;
+  let analysis: ReturnType<typeof analyzeActivity>;
+  let fileChurn: ReturnType<typeof analyzeFileChurn>;
+  let analyzedFileCommits: number;
+  let maintenance: ReturnType<typeof analyzeMaintenance>;
+
   try {
-    const commits = await getGitHubCommits(owner, repo);
-    const analysis = analyzeActivity(commits);
+    repository = await getGitHubRepository(
+      `https://github.com/${owner}/${repo}`
+    );
+
+    commits = await getGitHubCommits(owner, repo);
+    analysis = analyzeActivity(commits);
 
     const commitFiles = await getGitHubCommitFiles(
       owner,
@@ -160,20 +241,47 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
       commits.map((commit) => commit.sha)
     );
 
-    const fileChurn = analyzeFileChurn(commitFiles);
+    fileChurn = analyzeFileChurn(commitFiles);
 
-    const analyzedFileCommits = commitFiles.filter(
+    analyzedFileCommits = commitFiles.filter(
       (files) => files.length > 0
     ).length;
 
-    const maintenance = analyzeMaintenance({
+    maintenance = analyzeMaintenance({
       activity: analysis,
       fileChurn,
       analyzedFileCommits
     });
+  } catch (error) {
+    if (error instanceof GitHubRepositoryUrlError) {
+      return res.status(400).json({
+        error: error.message
+      });
+    }
+
+    return handleGitHubError(
+      error,
+      res,
+      "Repository analysis failed"
+    );
+  }
+
+  try {
+    const savedRepository = await saveRepository(repository);
+
+    const savedAnalysis = await saveAnalysis({
+      repositoryId: savedRepository.id,
+      analyzedCommits: commits.length,
+      analyzedFileCommits,
+      activity: analysis,
+      fileChurn,
+      maintenance
+    });
 
     return res.status(200).json({
       repository: `${owner}/${repo}`,
+      databaseId: savedRepository.id,
+      analysisId: savedAnalysis.id,
       analyzedCommits: commits.length,
       analyzedFileCommits,
       analysis,
@@ -181,10 +289,10 @@ repositoriesRouter.get("/:owner/:repo/analysis", async (req, res) => {
       maintenance
     });
   } catch (error) {
-    return handleGitHubError(
+    return handlePersistenceError(
       error,
       res,
-      "Repository analysis failed"
+      "Analysis persistence failed"
     );
   }
 });
